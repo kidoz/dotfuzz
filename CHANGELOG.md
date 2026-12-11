@@ -8,6 +8,21 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-12
+
+### Changed
+
+- Share mask sizing, character lookup and the Indel fallback between cached
+  and direct scoring. Restrict fallback work to the feasible cutoff band.
+- Add disjoint benchmark inputs and a guide to bounding untrusted scans.
+
+### Fixed
+
+- Pin SDK 11.0.101 to match the ILLink versions in locked restore.
+- Stabilize FuzzySharp comparison tests across locales and exercise pooled
+  partial alignment in the allocation test.
+- Clarify weighted cutoff behavior and the historical benchmark alphabets.
+
 ## [1.1.0] - 2026-11-18
 
 ### Changed
@@ -76,7 +91,8 @@ and this project adheres to
 - Trim- and NativeAOT-compatible, deterministic packaging with SourceLink and
   symbol packages.
 
-[Unreleased]: https://github.com/kidoz/dotfuzz/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/kidoz/dotfuzz/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/kidoz/dotfuzz/releases/tag/v1.1.1
 [1.1.0]: https://github.com/kidoz/dotfuzz/releases/tag/v1.1.0
 [1.0.2]: https://github.com/kidoz/dotfuzz/releases/tag/v1.0.2
 [1.0.1]: https://github.com/kidoz/dotfuzz/releases/tag/v1.0.1
