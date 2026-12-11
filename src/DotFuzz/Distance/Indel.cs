@@ -1,3 +1,4 @@
+using System.Buffers;
 using DotFuzz.Internal;
 
 namespace DotFuzz.Distance;
@@ -65,6 +66,87 @@ public static class Indel
 
     internal static int Exceeded(int scoreCutoff) =>
         scoreCutoff == int.MaxValue ? int.MaxValue : scoreCutoff + 1;
+
+    internal static int DynamicProgrammingDistance(
+        ReadOnlySpan<char> pattern,
+        ReadOnlySpan<char> text,
+        int maximumDistance
+    )
+    {
+        // The caller has already checked the combined length and ordered the inputs.
+        var difference = text.Length - pattern.Length;
+        if (difference > maximumDistance)
+        {
+            return Exceeded(maximumDistance);
+        }
+
+        // Every path needs at least 'difference' insertions. Each extra deletion
+        // needs a compensating insertion, so only this diagonal band can qualify.
+        var slack = Math.Min(pattern.Length, (maximumDistance - difference) / 2);
+        int[]? rentedRow = null;
+        try
+        {
+            Span<int> row =
+                pattern.Length <= 1_024
+                    ? stackalloc int[pattern.Length + 1]
+                    : (rentedRow = ArrayPool<int>.Shared.Rent(pattern.Length + 1)).AsSpan(
+                        0,
+                        pattern.Length + 1
+                    );
+
+            for (var column = 0; column <= slack; column++)
+            {
+                row[column] = column;
+            }
+
+            for (var textIndex = 1; textIndex <= text.Length; textIndex++)
+            {
+                var first = Math.Max(1, textIndex - difference - slack);
+                var last = Math.Min(pattern.Length, textIndex + slack);
+                var diagonal = row[first - 1];
+
+                // Outside the band, use the cost of deleting and reinserting
+                // everything. This also prevents reads of stale pooled cells.
+                row[first - 1] = textIndex + first - 1;
+                if (textIndex + slack <= pattern.Length)
+                {
+                    row[last] = textIndex - 1 + last;
+                }
+
+                var lowerBound = textIndex + Math.Abs(textIndex - difference);
+                for (var column = first; column <= last; column++)
+                {
+                    var above = row[column];
+                    var value =
+                        pattern[column - 1] == text[textIndex - 1]
+                            ? diagonal
+                            : Math.Min(above + 1, row[column - 1] + 1);
+                    diagonal = above;
+                    row[column] = value;
+
+                    var remainingDifference = Math.Abs(
+                        (pattern.Length - column) - (text.Length - textIndex)
+                    );
+                    lowerBound = Math.Min(lowerBound, value + remainingDifference);
+                }
+
+                if (lowerBound > maximumDistance)
+                {
+                    return Exceeded(maximumDistance);
+                }
+            }
+
+            var distance = row[pattern.Length];
+            return distance <= maximumDistance ? distance : Exceeded(maximumDistance);
+        }
+        finally
+        {
+            if (rentedRow is not null)
+            {
+                ArrayPool<int>.Shared.Return(rentedRow);
+            }
+        }
+    }
 
     private static void TrimCommonAffixes(ref ReadOnlySpan<char> left, ref ReadOnlySpan<char> right)
     {

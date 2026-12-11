@@ -1,4 +1,3 @@
-using System.Globalization;
 using FuzzySharp.PreProcess;
 using OriginalFuzz = FuzzySharp.Fuzz;
 
@@ -26,6 +25,7 @@ public sealed class TokenRatioCompatibilityTests
     [MemberData(nameof(GoldenPairs))]
     public void TokenScorersMatchFuzzySharp202(string left, string right)
     {
+        using var culture = new OracleCulture();
         Assert.Equal(
             OriginalFuzz.TokenSortRatio(left, right),
             Fuzz.TokenSortRatio(left.AsSpan(), right.AsSpan())
@@ -44,30 +44,29 @@ public sealed class TokenRatioCompatibilityTests
         );
     }
 
-    [Fact]
-    public void CzechCollationDiffersFromOrdinalEvenAfterPreprocessing()
+    [Theory]
+    [InlineData("cs-CZ", "ch ci", "ci ca", 60, 80)]
+    [InlineData("da-DK", "aa b", "b c", 57, 29)]
+    public void CultureSpecificCollationDiffersFromOrdinalEvenAfterPreprocessing(
+        string cultureName,
+        string left,
+        string right,
+        int referenceScore,
+        int ordinalScore
+    )
     {
-        var previousCulture = CultureInfo.CurrentCulture;
-        try
-        {
-            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("cs-CZ");
-            const string left = "ch ci";
-            const string right = "ci ca";
-            Assert.Equal(60, OriginalFuzz.TokenSortRatio(left, right, PreprocessMode.Full));
-            Assert.Equal(
-                80,
-                Fuzz.TokenSortRatio(Preprocess.Compatibility(left), Preprocess.Compatibility(right))
-            );
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = previousCulture;
-        }
+        using var culture = new OracleCulture(cultureName);
+        Assert.Equal(referenceScore, OriginalFuzz.TokenSortRatio(left, right, PreprocessMode.Full));
+        Assert.Equal(
+            ordinalScore,
+            Fuzz.TokenSortRatio(Preprocess.Compatibility(left), Preprocess.Compatibility(right))
+        );
     }
 
     [Fact]
     public void TokenScorersMatchFuzzySharpOnDeterministicRandomCorpus()
     {
+        using var culture = new OracleCulture();
         var random = new Random(0x70CE1);
         for (var iteration = 0; iteration < 1_500; iteration++)
         {
@@ -96,6 +95,7 @@ public sealed class TokenRatioCompatibilityTests
     [Fact]
     public void PreprocessedTokenScoringMatchesFuzzySharpFullMode()
     {
+        using var culture = new OracleCulture();
         var random = new Random(0xFACADE);
         for (var iteration = 0; iteration < 1_000; iteration++)
         {
@@ -143,25 +143,17 @@ public sealed class TokenRatioCompatibilityTests
             var right = RandomTokenString(random, random.Next(0, 50));
             var cutoff = random.Next(0, 102);
 
-            AssertCutoffContract(
-                Fuzz.TokenSortRatio(left, right),
-                cutoff,
-                () => Fuzz.TokenSortRatio(left.AsSpan(), right.AsSpan(), cutoff)
+            AssertCutoffContract(Fuzz.TokenSortRatio(left, right), cutoff, () =>
+                Fuzz.TokenSortRatio(left.AsSpan(), right.AsSpan(), cutoff)
             );
-            AssertCutoffContract(
-                Fuzz.PartialTokenSortRatio(left, right),
-                cutoff,
-                () => Fuzz.PartialTokenSortRatio(left.AsSpan(), right.AsSpan(), cutoff)
+            AssertCutoffContract(Fuzz.PartialTokenSortRatio(left, right), cutoff, () =>
+                Fuzz.PartialTokenSortRatio(left.AsSpan(), right.AsSpan(), cutoff)
             );
-            AssertCutoffContract(
-                Fuzz.TokenSetRatio(left, right),
-                cutoff,
-                () => Fuzz.TokenSetRatio(left.AsSpan(), right.AsSpan(), cutoff)
+            AssertCutoffContract(Fuzz.TokenSetRatio(left, right), cutoff, () =>
+                Fuzz.TokenSetRatio(left.AsSpan(), right.AsSpan(), cutoff)
             );
-            AssertCutoffContract(
-                Fuzz.PartialTokenSetRatio(left, right),
-                cutoff,
-                () => Fuzz.PartialTokenSetRatio(left.AsSpan(), right.AsSpan(), cutoff)
+            AssertCutoffContract(Fuzz.PartialTokenSetRatio(left, right), cutoff, () =>
+                Fuzz.PartialTokenSetRatio(left.AsSpan(), right.AsSpan(), cutoff)
             );
         }
     }
@@ -182,30 +174,22 @@ public sealed class TokenRatioCompatibilityTests
     }
 
     private static string RandomTokenString(Random random, int length) =>
-        string.Create(
-            length,
-            random,
-            static (span, state) =>
+        string.Create(length, random, static (span, state) =>
+        {
+            const string alphabet = "abcdxyz019   ";
+            for (var index = 0; index < span.Length; index++)
             {
-                const string alphabet = "abcdxyz019   ";
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = alphabet[state.Next(alphabet.Length)];
-                }
+                span[index] = alphabet[state.Next(alphabet.Length)];
             }
-        );
+        });
 
     private static string RandomRawString(Random random, int length) =>
-        string.Create(
-            length,
-            random,
-            static (span, state) =>
+        string.Create(length, random, static (span, state) =>
+        {
+            const string alphabet = "abC XY-z!01,9 Ж中 \t";
+            for (var index = 0; index < span.Length; index++)
             {
-                const string alphabet = "abC XY-z!01,9 Ж中 \t";
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = alphabet[state.Next(alphabet.Length)];
-                }
+                span[index] = alphabet[state.Next(alphabet.Length)];
             }
-        );
+        });
 }

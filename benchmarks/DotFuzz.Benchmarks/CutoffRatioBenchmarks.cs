@@ -15,7 +15,13 @@ public class CutoffRatioBenchmarks
         RatioScenario.LongDissimilarAscii,
         RatioScenario.ShortDissimilarUnicode,
         RatioScenario.MediumDissimilarUnicode,
-        RatioScenario.LongDissimilarUnicode
+        RatioScenario.LongDissimilarUnicode,
+        RatioScenario.ShortDisjointAscii,
+        RatioScenario.MediumDisjointAscii,
+        RatioScenario.LongDisjointAscii,
+        RatioScenario.ShortDisjointUnicode,
+        RatioScenario.MediumDisjointUnicode,
+        RatioScenario.LongDisjointUnicode
     )]
     public RatioScenario Scenario { get; set; }
 
@@ -25,7 +31,7 @@ public class CutoffRatioBenchmarks
     [GlobalSetup]
     public void Setup() => (_left, _right) = ScenarioFactory.Create(Scenario);
 
-    [Benchmark(Baseline = true, Description = "Raffinert 6.0.2 (no public cutoff)")]
+    [Benchmark(Baseline = true, Description = "Raffinert 7.0.1 (no public cutoff)")]
     public double RaffinertWithoutPublicCutoff() => RaffinertFuzz.Ratio(_left, _right);
 
     [Benchmark(Description = "DotFuzz (cutoff)")]

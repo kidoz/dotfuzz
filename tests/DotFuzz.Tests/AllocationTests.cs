@@ -64,8 +64,9 @@ public sealed class AllocationTests
     [Fact]
     public void PooledPartialRatioAllocatesZeroBytesAfterWarmup()
     {
-        var left = new string('a', 100) + new string('b', 28);
-        var right = new string('a', 140) + new string('c', 30);
+        // No common affixes. The 129 × 171 matrix exceeds the 4,096-cell stack limit.
+        var left = new string('b', 128);
+        var right = new string('c', 170);
         _ = Fuzz.PartialRatio(left.AsSpan(), right.AsSpan());
 
         var before = GC.GetAllocatedBytesForCurrentThread();

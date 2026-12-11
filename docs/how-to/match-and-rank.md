@@ -78,3 +78,44 @@ Normalize these inputs first if your task needs case or punctuation normalizatio
 score your candidates with that method and order the results in your application.
 See [Compatibility](../reference/compatibility.md#api-differences) when migrating
 FuzzySharp extraction code.
+
+## Limit work for untrusted inputs
+
+Bound the incoming request size before decoding it. Before compiling a query,
+also cap each string's UTF-16 length, the number of choices and the requested
+result count. A score cutoff alone cannot guarantee a fast response.
+
+This example applies a per-request budget to a direct `Ratio` scan. It charges
+each comparison the product of its input lengths, an upper bound on the number
+of cells in a full distance calculation. The limits are examples for short
+names. Tune them using representative traffic and your concurrency limits.
+
+```csharp
+static ExtractResult[] RankNames(string query, ReadOnlySpan<string> choices, int limit)
+{
+    ArgumentNullException.ThrowIfNull(query);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(query.Length, 256);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(choices.Length, 1_000);
+    ArgumentOutOfRangeException.ThrowIfNegative(limit);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(limit, 20);
+
+    long remaining = 4_000_000;
+    foreach (var choice in choices)
+    {
+        if (choice is null || choice.Length > 256)
+            throw new ArgumentException("Each name must fit in 256 code units.", nameof(choices));
+
+        remaining -= (long)query.Length * choice.Length;
+        if (remaining < 0)
+            throw new ArgumentException("Comparison budget exceeded.", nameof(choices));
+    }
+
+    return Process.ExtractTop(query, choices, limit);
+}
+```
+
+Reject over-budget requests separately from empty match results. Apply the
+same length checks after any transformation that can expand text. For one
+pair, check just the two lengths and their product. Partial, token and
+weighted scorers can perform several comparisons per call, so budget those
+separately. See [resource limits](../reference/compatibility.md#resource-limits).

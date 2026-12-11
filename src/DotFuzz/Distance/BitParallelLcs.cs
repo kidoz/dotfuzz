@@ -125,13 +125,10 @@ internal static class BitParallelLcs
                 }
             }
 
-            var requiredMaskWords = (long)uniqueCount * blockCount;
-            if (requiredMaskWords > MaximumBitMaskWords)
+            if (!TryGetMaskWordCount(uniqueCount, blockCount, out var maskWordCount))
             {
-                return DynamicProgrammingDistance(pattern, text, maximumDistance);
+                return Indel.DynamicProgrammingDistance(pattern, text, maximumDistance);
             }
-
-            var maskWordCount = (int)requiredMaskWords;
 
             Span<ulong> characterMasks =
                 maskWordCount <= StackMaskWords
@@ -382,70 +379,15 @@ internal static class BitParallelLcs
         }
     }
 
-    private static int DynamicProgrammingDistance(
-        ReadOnlySpan<char> pattern,
-        ReadOnlySpan<char> text,
-        int maximumDistance
-    )
+    internal static bool TryGetMaskWordCount(int uniqueCount, int blockCount, out int wordCount)
     {
-        int[]? rentedRow = null;
-        try
-        {
-            Span<int> row =
-                pattern.Length <= 1_024
-                    ? stackalloc int[pattern.Length + 1]
-                    : (rentedRow = ArrayPool<int>.Shared.Rent(pattern.Length + 1)).AsSpan(
-                        0,
-                        pattern.Length + 1
-                    );
-
-            for (var column = 0; column <= pattern.Length; column++)
-            {
-                row[column] = column;
-            }
-
-            for (var textIndex = 1; textIndex <= text.Length; textIndex++)
-            {
-                var diagonal = row[0];
-                row[0] = textIndex;
-                var lowerBound = row[0] + Math.Abs(pattern.Length - (text.Length - textIndex));
-
-                for (var column = 1; column <= pattern.Length; column++)
-                {
-                    var above = row[column];
-                    var value =
-                        pattern[column - 1] == text[textIndex - 1]
-                            ? diagonal
-                            : Math.Min(above + 1, row[column - 1] + 1);
-                    diagonal = above;
-                    row[column] = value;
-
-                    var remainingDifference = Math.Abs(
-                        (pattern.Length - column) - (text.Length - textIndex)
-                    );
-                    lowerBound = Math.Min(lowerBound, value + remainingDifference);
-                }
-
-                if (lowerBound > maximumDistance)
-                {
-                    return Indel.Exceeded(maximumDistance);
-                }
-            }
-
-            var distance = row[pattern.Length];
-            return distance <= maximumDistance ? distance : Indel.Exceeded(maximumDistance);
-        }
-        finally
-        {
-            if (rentedRow is not null)
-            {
-                ArrayPool<int>.Shared.Return(rentedRow);
-            }
-        }
+        var required = (long)uniqueCount * blockCount;
+        wordCount = required <= MaximumBitMaskWords ? (int)required : 0;
+        return wordCount != 0;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int FindSlot(ReadOnlySpan<int> keys, int hashMask, int key)
+    internal static int FindSlot(ReadOnlySpan<int> keys, int hashMask, int key)
     {
         var slot = (int)(((uint)key * 2_654_435_761U) & (uint)hashMask);
         while (keys[slot] != 0 && keys[slot] != key)
@@ -456,9 +398,9 @@ internal static class BitParallelLcs
         return slot;
     }
 
-    private static int HashCapacity(int patternLength)
+    internal static int HashCapacity(int maximumKeys)
     {
-        var target = patternLength >= 65_536 ? 131_072 : Math.Max(4, patternLength * 2);
+        var target = maximumKeys >= 65_536 ? 131_072 : Math.Max(4, maximumKeys * 2);
         var capacity = 4;
         while (capacity < target)
         {

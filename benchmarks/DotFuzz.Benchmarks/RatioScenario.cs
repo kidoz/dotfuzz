@@ -14,6 +14,12 @@ public enum RatioScenario
     LongDissimilarAscii,
     LongSimilarUnicode,
     LongDissimilarUnicode,
+    ShortDisjointAscii,
+    MediumDisjointAscii,
+    LongDisjointAscii,
+    ShortDisjointUnicode,
+    MediumDisjointUnicode,
+    LongDisjointUnicode,
 }
 
 internal static class ScenarioFactory
@@ -31,6 +37,17 @@ internal static class ScenarioFactory
             && !name.Contains("Dissimilar", StringComparison.Ordinal);
 
         var firstAlphabet = unicode ? "Москва東京ΑθήναЖ中λ" : "abcdefghijklmnop0123456789";
+        if (name.Contains("Disjoint", StringComparison.Ordinal))
+        {
+            var disjointAlphabet = unicode ? "Киї大阪βτЮ文δ" : "QRSTUVWXYZ";
+            if (firstAlphabet.AsSpan().ContainsAny(disjointAlphabet.AsSpan()))
+            {
+                throw new InvalidOperationException("Disjoint scenarios must share no code units.");
+            }
+
+            return (Repeat(firstAlphabet, length), Repeat(disjointAlphabet, length));
+        }
+
         var secondAlphabet = unicode ? "Київ大阪βήταЮ文δ" : "QRSTUVWXYZ9876543210";
         var left = Repeat(firstAlphabet, length);
         var right = similar ? Mutate(left, unicode ? '界' : 'x') : Repeat(secondAlphabet, length);
@@ -52,29 +69,21 @@ internal static class ScenarioFactory
     }
 
     private static string Repeat(string alphabet, int length) =>
-        string.Create(
-            length,
-            alphabet,
-            static (destination, source) =>
+        string.Create(length, alphabet, static (destination, source) =>
+        {
+            for (var index = 0; index < destination.Length; index++)
             {
-                for (var index = 0; index < destination.Length; index++)
-                {
-                    destination[index] = source[index % source.Length];
-                }
+                destination[index] = source[index % source.Length];
             }
-        );
+        });
 
     private static string Mutate(string value, char replacement) =>
-        string.Create(
-            value.Length,
-            (value, replacement),
-            static (destination, state) =>
+        string.Create(value.Length, (value, replacement), static (destination, state) =>
+        {
+            state.value.AsSpan().CopyTo(destination);
+            for (var index = 7; index < destination.Length; index += 11)
             {
-                state.value.AsSpan().CopyTo(destination);
-                for (var index = 7; index < destination.Length; index += 11)
-                {
-                    destination[index] = state.replacement;
-                }
+                destination[index] = state.replacement;
             }
-        );
+        });
 }

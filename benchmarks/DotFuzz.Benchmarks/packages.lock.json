@@ -28,9 +28,9 @@
       },
       "Raffinert.FuzzySharp": {
         "type": "Direct",
-        "requested": "[6.0.2, )",
-        "resolved": "6.0.2",
-        "contentHash": "LfSWhtrK4NR+DAtpZgmeoMmiPiCcHXc+gHmaflbh89vKE2Tknbr0W5LRIrH6NAe4Vi4hBbtlm2nnW29Mk3IyWQ=="
+        "requested": "[7.0.1, )",
+        "resolved": "7.0.1",
+        "contentHash": "ZQPwJRERUPKwLUUzyVKPiidlXEatH/mIBBXITXUN+glcInHHennFV38EKg1zCUuRgUTV2r7N1xPPxAg6orI69w=="
       },
       "BenchmarkDotNet.Annotations": {
         "type": "Transitive",

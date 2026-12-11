@@ -61,8 +61,17 @@ one insertion, which is the distance model used by FuzzySharp's direct ratio.
 
 The pairwise short path builds a small open-addressed character-to-mask table on
 the stack. The blockwise path uses stack storage for ordinary inputs and pooled
-arrays beyond conservative thresholds. A dynamic-programming fallback avoids
-quadratic bit-mask storage for very long, very high-cardinality patterns.
+arrays beyond conservative thresholds. Pairwise and cached paths share a
+1,048,576-word mask ceiling and the same character lookup rules. When a
+query exceeds the ceiling, the cached scorer retains the query and uses
+the pairwise engine, which trims affixes and builds masks for the shorter side.
+
+If the trimmed masks still exceed the ceiling, one dynamic-programming row
+holds the distance state. For a length difference `d` and distance cutoff `k`,
+at least `d` insertions are necessary. At most `floor((k - d) / 2)` deletions
+can fit because each requires a compensating insertion. The fallback visits
+only the corresponding diagonal band. An unrestricted comparison can still
+visit the entire grid.
 
 ## Cutoff model
 

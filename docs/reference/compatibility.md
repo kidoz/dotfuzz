@@ -2,7 +2,9 @@
 
 [Documentation](../README.md) / Reference
 
-The compatibility oracle is FuzzySharp 2.0.2. This contract covers the implemented
+The compatibility oracle is FuzzySharp 2.0.2. Token and weighted comparison
+tests run under `en-US`, with separate Czech and Danish collation cases.
+This contract covers the implemented
 scorers; [API reference](api.md) describes their signatures and result types.
 
 ## Ratio semantics
@@ -94,6 +96,13 @@ differences above. It does not provide source compatibility with FuzzySharp:
   string.
 
 ## Resource limits
+
+For input lengths `n` and `m`, an unrestricted Indel comparison can take
+O(n × m) time when the character masks exceed the storage limit. This also
+applies to cached scoring. Across `N` choices, `ExtractTop` can additionally move
+O(N × limit) results. DotFuzz has no global CPU or batch limit.
+[Bound untrusted requests](../how-to/match-and-rank.md#limit-work-for-untrusted-inputs)
+before calling the library.
 
 Partial alignment uses a Levenshtein matrix when both trimmed middles are
 non-empty. If either side becomes empty after common prefix and suffix trimming,

@@ -117,16 +117,12 @@ public sealed class PreprocessTests
     }
 
     private static string RandomString(Random random, int length) =>
-        string.Create(
-            length,
-            random,
-            static (span, state) =>
+        string.Create(length, random, static (span, state) =>
+        {
+            const string alphabet = "abC XY-z!01,9 Ж中 \tλ_.";
+            for (var index = 0; index < span.Length; index++)
             {
-                const string alphabet = "abC XY-z!01,9 Ж中 \tλ_.";
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = alphabet[state.Next(alphabet.Length)];
-                }
+                span[index] = alphabet[state.Next(alphabet.Length)];
             }
-        );
+        });
 }

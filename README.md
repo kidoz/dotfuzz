@@ -1,7 +1,7 @@
 # DotFuzz
 
 [![Language](https://img.shields.io/badge/language-C%23-512BD4)](https://learn.microsoft.com/dotnet/csharp/)
-[![.NET SDK](https://img.shields.io/badge/.NET%20SDK-11.0.100-512BD4)](https://github.com/kidoz/dotfuzz/blob/main/global.json)
+[![.NET SDK](https://img.shields.io/badge/.NET%20SDK-11.0.101-512BD4)](https://github.com/kidoz/dotfuzz/blob/main/global.json)
 [![License](https://img.shields.io/badge/license-MIT-blue)](https://github.com/kidoz/dotfuzz/blob/main/LICENSE)
 
 **DotFuzz** — a span-first, NativeAOT-friendly fuzzy string matching engine for
@@ -11,7 +11,7 @@
 - the full direct scorer family: `PartialRatio`, `TokenSortRatio`,
   `PartialTokenSortRatio`, `TokenSetRatio`, `PartialTokenSetRatio`, and
   `WeightedRatio`;
-- exact integer score cutoffs with early rejection on every scorer;
+- inclusive integer score cutoffs on every scorer, with early rejection in the Indel engine;
 - explicit `Preprocess.Compatibility` (FuzzySharp-equivalent) and
   `Preprocess.Unicode` input preprocessors;
 - an immutable, reusable, thread-safe `CachedRatio` scorer;
@@ -19,7 +19,7 @@
   `ReadOnlySpan<string>`;
 - differential tests against FuzzySharp 2.0.2;
 - BenchmarkDotNet comparisons with FuzzySharp 2.0.2 and
-  Raffinert.FuzzySharp 6.0.2;
+  Raffinert.FuzzySharp 7.0.1;
 - a NativeAOT publish smoke test.
 
 DotFuzz keeps score meaning compatible with FuzzySharp while staying span-first
@@ -63,10 +63,15 @@ inputs through `Preprocess.Compatibility` (or the Unicode-aware
 `Indel.Distance` returns the exact insertion/deletion distance by default. With
 a cutoff, it returns `cutoff + 1` as a sentinel when the exact result is larger.
 
+`WeightedRatio` applies its cutoff after combining component scores. A cutoff
+does not bound execution time. For untrusted input, [limit request size and
+comparison work](docs/how-to/match-and-rank.md#limit-work-for-untrusted-inputs)
+before scoring.
+
 ## Requirements
 
-- [.NET SDK 11.0.100](https://dotnet.microsoft.com/download/dotnet/11.0) or a
-  patch in the same feature band to build from source (see [global.json](global.json))
+- [.NET SDK 11.0.101](https://dotnet.microsoft.com/download/dotnet/11.0)
+  to build from source (exact version pinned in [global.json](global.json))
 - [.NET 10 runtime](https://dotnet.microsoft.com/download/dotnet/10.0) to run
   the .NET 10 tests and benchmarks
 - No runtime dependencies; the library is trim- and NativeAOT-compatible

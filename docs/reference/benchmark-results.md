@@ -29,7 +29,10 @@ artifacts are not included in this documentation.
 
 Pairwise scenarios cross three lengths (16, 128, and 1,024 UTF-16 code units),
 similar/dissimilar data, and ASCII/Unicode alphabets. Similar inputs replace one
-code unit every eleven positions. Dissimilar inputs use disjoint alphabets.
+code unit every eleven positions. The dissimilar generators use alphabets
+that share the digits 0–9 in ASCII and `в`, `ή`, and `α` in Unicode.
+The separate `Disjoint` scenarios added later share no code units and are
+excluded from these historical measurements.
 Unicode data uses BMP Cyrillic, CJK, and Greek characters so the benchmark tests
 non-ASCII lookup without conflating the result with grapheme segmentation.
 

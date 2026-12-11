@@ -50,18 +50,14 @@ public sealed class IndelTests
 
     private static string RandomString(Random random, int length)
     {
-        return string.Create(
-            length,
-            random,
-            static (span, state) =>
+        return string.Create(length, random, static (span, state) =>
+        {
+            const string characters = "abcdef0123Ж中";
+            for (var index = 0; index < span.Length; index++)
             {
-                const string characters = "abcdef0123Ж中";
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = characters[state.Next(characters.Length)];
-                }
+                span[index] = characters[state.Next(characters.Length)];
             }
-        );
+        });
     }
 
     private static int ReferenceIndel(string left, string right)

@@ -22,6 +22,7 @@ public sealed class WeightedRatioCompatibilityTests
     [MemberData(nameof(GoldenPairs))]
     public void WeightedRatioMatchesFuzzySharp202(string left, string right)
     {
+        using var culture = new OracleCulture();
         var expected = OriginalFuzz.WeightedRatio(left, right, PreprocessMode.None);
         Assert.Equal(expected, Fuzz.WeightedRatio(left.AsSpan(), right.AsSpan()));
     }
@@ -29,6 +30,7 @@ public sealed class WeightedRatioCompatibilityTests
     [Fact]
     public void WeightedRatioMatchesFuzzySharpOnDeterministicRandomCorpus()
     {
+        using var culture = new OracleCulture();
         var random = new Random(0xF00D);
         for (var iteration = 0; iteration < 1_000; iteration++)
         {
@@ -43,6 +45,7 @@ public sealed class WeightedRatioCompatibilityTests
     [Fact]
     public void PreprocessedWeightedRatioMatchesFuzzySharpFullMode()
     {
+        using var culture = new OracleCulture();
         var random = new Random(0xDECAF);
         for (var iteration = 0; iteration < 600; iteration++)
         {
@@ -81,30 +84,22 @@ public sealed class WeightedRatioCompatibilityTests
     }
 
     private static string RandomTokenString(Random random, int length) =>
-        string.Create(
-            length,
-            random,
-            static (span, state) =>
+        string.Create(length, random, static (span, state) =>
+        {
+            const string alphabet = "abcdxyz019   ";
+            for (var index = 0; index < span.Length; index++)
             {
-                const string alphabet = "abcdxyz019   ";
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = alphabet[state.Next(alphabet.Length)];
-                }
+                span[index] = alphabet[state.Next(alphabet.Length)];
             }
-        );
+        });
 
     private static string RandomRawString(Random random, int length) =>
-        string.Create(
-            length,
-            random,
-            static (span, state) =>
+        string.Create(length, random, static (span, state) =>
+        {
+            const string alphabet = "abC XY-z!01,9 Ж中 \t";
+            for (var index = 0; index < span.Length; index++)
             {
-                const string alphabet = "abC XY-z!01,9 Ж中 \t";
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = alphabet[state.Next(alphabet.Length)];
-                }
+                span[index] = alphabet[state.Next(alphabet.Length)];
             }
-        );
+        });
 }

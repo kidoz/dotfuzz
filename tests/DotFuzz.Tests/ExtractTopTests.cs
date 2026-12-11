@@ -69,9 +69,8 @@ public sealed class ExtractTopTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Process.ExtractTop("query", Teams, limit: -1)
         );
-        Assert.Throws<ArgumentOutOfRangeException>(
-            "limit",
-            () => Process.ExtractTop("query", Teams, limit: -1, scoreCutoff: 101)
+        Assert.Throws<ArgumentOutOfRangeException>("limit", () =>
+            Process.ExtractTop("query", Teams, limit: -1, scoreCutoff: 101)
         );
     }
 
@@ -153,16 +152,12 @@ public sealed class ExtractTopTests
     }
 
     private static string RandomString(Random random, int length) =>
-        string.Create(
-            length,
-            random,
-            static (span, state) =>
+        string.Create(length, random, static (span, state) =>
+        {
+            const string alphabet = "abcde ";
+            for (var index = 0; index < span.Length; index++)
             {
-                const string alphabet = "abcde ";
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = alphabet[state.Next(alphabet.Length)];
-                }
+                span[index] = alphabet[state.Next(alphabet.Length)];
             }
-        );
+        });
 }

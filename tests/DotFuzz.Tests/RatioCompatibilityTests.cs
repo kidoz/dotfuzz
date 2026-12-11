@@ -68,16 +68,12 @@ public sealed class RatioCompatibilityTests
     }
 
     private static string RandomString(Random random, int length) =>
-        string.Create(
-            length,
-            random,
-            static (span, state) =>
+        string.Create(length, random, static (span, state) =>
+        {
+            const string alphabet = "abcXYZ019 -_Ж中λ";
+            for (var index = 0; index < span.Length; index++)
             {
-                const string alphabet = "abcXYZ019 -_Ж中λ";
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = alphabet[state.Next(alphabet.Length)];
-                }
+                span[index] = alphabet[state.Next(alphabet.Length)];
             }
-        );
+        });
 }

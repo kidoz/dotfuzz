@@ -3,8 +3,9 @@
 [Documentation](../README.md) / How-to guides
 
 Run these commands from the repository root with the SDK selected by
-[`global.json`](../../global.json). Its `latestPatch` policy selects patches in
-the 11.0.100 feature band. Install the .NET 10 runtime to run the tests on both
+[`global.json`](../../global.json). Install exactly 11.0.101 because SDK patches
+can change the implicit ILLink package versions in the lock file.
+Install the .NET 10 runtime to run the tests on both
 frameworks. Package restore requires access to the configured NuGet source or
 an already populated cache.
 
@@ -24,9 +25,10 @@ These are the checks in the [build workflow](../../.github/workflows/build.yml).
 Formatting checks leave source files unchanged. To fix reported formatting, run
 `dotnet csharpier format src tests benchmarks`, then repeat the check.
 
-If locked restore fails because package declarations and lock files differ,
-resolve that difference before proceeding. The SDK uses Microsoft.Testing.Platform
-as configured in `global.json`.
+When upgrading the SDK, update `global.json`, run
+`dotnet restore DotFuzz.slnx --force-evaluate`, and review the lock-file changes.
+Repeat the locked restore and verification steps, then commit the SDK pin and
+lock files together. Keep locked mode enabled in CI.
 
 ## Publish and run the NativeAOT smoke application
 

@@ -24,17 +24,13 @@ public sealed class EngineBoundaryTests
     public void CachedMasksPreserveMixedCodeUnitsAtConstructionBoundaries(int length)
     {
         const string alphabet = "\uffff\0\u0080\u007f\u0040\ud800中\udfff";
-        var query = string.Create(
-            length,
-            alphabet,
-            static (chars, symbols) =>
+        var query = string.Create(length, alphabet, static (chars, symbols) =>
+        {
+            for (var index = 0; index < chars.Length; index++)
             {
-                for (var index = 0; index < chars.Length; index++)
-                {
-                    chars[index] = symbols[index % symbols.Length];
-                }
+                chars[index] = symbols[index % symbols.Length];
             }
-        );
+        });
         var cached = new CachedRatio(query);
         foreach (var symbol in alphabet)
         {
@@ -46,6 +42,54 @@ public sealed class EngineBoundaryTests
     }
 
     [Fact]
+    public void BandedFallbackMatchesFullDistanceAtEveryCutoff()
+    {
+        // Exercise both moving band edges and length differences with a small
+        // alphabet that admits many equally good alignments.
+        var random = new Random(0xBADD);
+        for (var iteration = 0; iteration < 300; iteration++)
+        {
+            var shorter = RandomString(random, random.Next(1, 25));
+            var longer = RandomString(random, shorter.Length + random.Next(0, 10));
+            var expected = ReferenceIndelDistance(shorter, longer);
+            for (var cutoff = 0; cutoff <= shorter.Length + longer.Length; cutoff++)
+            {
+                Assert.Equal(
+                    Math.Min(expected, cutoff + 1),
+                    Indel.DynamicProgrammingDistance(shorter, longer, cutoff)
+                );
+            }
+        }
+    }
+
+    [Fact]
+    public void PooledFallbackPreservesAlignmentsAtBothBandEdges()
+    {
+        var query = HighCardinalityString();
+        var inserted = "!" + query + "?";
+        var shifted = query[1..] + "!";
+
+        Assert.Equal(2, Indel.Distance(query, inserted, 2));
+        Assert.Equal(2, Indel.Distance(query, shifted, 2));
+        Assert.Equal(2, Indel.Distance(shifted, query, 2));
+        Assert.Equal(1, Indel.Distance(shifted, query, 0));
+        Assert.Equal(100, new CachedRatio(query).Score(inserted, 100));
+    }
+
+    [Fact]
+    public void UncompiledQueryHandlesShorterCandidatesAndSharedAffixes()
+    {
+        var query = HighCardinalityString();
+        var scorer = new CachedRatio(query);
+        foreach (var candidate in new[] { query[100..164], query[50..^50], query + "!" })
+        {
+            var score = Fuzz.Ratio(query, candidate);
+            Assert.Equal(score, scorer.Score(candidate, score));
+            Assert.Equal(0, scorer.Score(candidate, score + 1));
+        }
+    }
+
+    [Fact]
     public void DynamicProgrammingFallbackComputesExactDistanceAndSentinel()
     {
         var left = HighCardinalityString();
@@ -53,6 +97,8 @@ public sealed class EngineBoundaryTests
 
         var expectedDistance = 2 * replacedCount;
         Assert.Equal(expectedDistance, Indel.Distance(left.AsSpan(), right.AsSpan()));
+        Assert.Equal(expectedDistance, Indel.Distance(left, right, expectedDistance));
+        Assert.Equal(expectedDistance - 1, Indel.Distance(left, right, expectedDistance - 2));
         Assert.Equal(31, Indel.Distance(left.AsSpan(), right.AsSpan(), 30));
     }
 
@@ -61,17 +107,13 @@ public sealed class EngineBoundaryTests
     {
         var left = HighCardinalityString();
         var right = WithReplacements(left, out _);
-        var dissimilar = string.Create(
-            FallbackLength,
-            0,
-            static (span, _) =>
+        var dissimilar = string.Create(FallbackLength, 0, static (span, _) =>
+        {
+            for (var index = 0; index < span.Length; index++)
             {
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = (char)(0x5000 + index);
-                }
+                span[index] = (char)(0x5000 + index);
             }
-        );
+        });
 
         var cached = new CachedRatio(left);
         Assert.Equal(Fuzz.Ratio(left.AsSpan(), right.AsSpan()), cached.Score(right.AsSpan()));
@@ -127,35 +169,26 @@ public sealed class EngineBoundaryTests
         }
 
         var mismatches = 0;
-        Parallel.For(
-            0,
-            10_000,
-            new ParallelOptions { MaxDegreeOfParallelism = 8 },
-            iteration =>
+        Parallel.For(0, 10_000, new ParallelOptions { MaxDegreeOfParallelism = 8 }, iteration =>
+        {
+            var index = iteration % candidates.Length;
+            if (cached.Score(candidates[index].AsSpan()) != expected[index])
             {
-                var index = iteration % candidates.Length;
-                if (cached.Score(candidates[index].AsSpan()) != expected[index])
-                {
-                    Interlocked.Increment(ref mismatches);
-                }
+                Interlocked.Increment(ref mismatches);
             }
-        );
+        });
 
         Assert.Equal(0, mismatches);
     }
 
     private static string HighCardinalityString() =>
-        string.Create(
-            FallbackLength,
-            0,
-            static (span, _) =>
+        string.Create(FallbackLength, 0, static (span, _) =>
+        {
+            for (var index = 0; index < span.Length; index++)
             {
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = (char)(0x1000 + index);
-                }
+                span[index] = (char)(0x1000 + index);
             }
-        );
+        });
 
     /// <summary>
     /// Replaces spaced-out positions, including both ends so affix trimming
@@ -207,16 +240,12 @@ public sealed class EngineBoundaryTests
     }
 
     private static string RandomString(Random random, int length) =>
-        string.Create(
-            length,
-            random,
-            static (span, state) =>
+        string.Create(length, random, static (span, state) =>
+        {
+            const string alphabet = "abcXYZ019 -_Ж中λ";
+            for (var index = 0; index < span.Length; index++)
             {
-                const string alphabet = "abcXYZ019 -_Ж中λ";
-                for (var index = 0; index < span.Length; index++)
-                {
-                    span[index] = alphabet[state.Next(alphabet.Length)];
-                }
+                span[index] = alphabet[state.Next(alphabet.Length)];
             }
-        );
+        });
 }

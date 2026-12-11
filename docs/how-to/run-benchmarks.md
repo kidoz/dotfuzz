@@ -33,6 +33,10 @@ Replace the quoted filter to measure another operation:
 Keep filters quoted so the shell does not expand `*`. To run every suite, use
 `--filter '*'`.
 
+Use `--filter '*Disjoint*'` to select the zero-overlap inputs for the pairwise,
+cached and cutoff suites. The original `Dissimilar` scenarios retain their
+overlapping alphabets for comparison with historical runs.
+
 ## Collect a longer measurement
 
 Omit `--job short` to use the default BenchmarkDotNet job:
